@@ -410,9 +410,14 @@ def station_other_estimate(row, sources, cfg, use_posterior=True,
 # ---------------------------------------------------------------------------
 
 def run_inventory(template_path, config=None, use_posterior=True, preserve_run_settings=False,
-                  category_inputs=None, routine_pneumatic_inputs=None):
+                  category_inputs=None, routine_pneumatic_inputs=None, progress_callback=None):
     cfg = config or Config()
 
+    def report(percent, message):
+        if progress_callback is not None:
+            progress_callback(int(percent), str(message))
+
+    report(5, "Reading workbook and preparing inputs")
     xls = pd.ExcelFile(template_path)
     stack_df    = xls.parse(SHEET_STACK)
     bu_df       = xls.parse(SHEET_VENTS_BU)
@@ -423,6 +428,7 @@ def run_inventory(template_path, config=None, use_posterior=True, preserve_run_s
     stations    = xls.parse(SHEET_STATIONS, dtype={"station_id": str})
     compressors = xls.parse(SHEET_COMPRESSORS, dtype={"station_id": str, "unit_id": str})
     phase2_frames = read_optional(xls)
+    report(12, "Preparing TD attribution, optional sources, and fuel allocation")
     valid_td_categories = set(TD_UPDATED_CATEGORIES) | set(td_df["category"].dropna().astype(str))
     td_df, td_attribution_audit = prepare_td(xls, td_df, phase2_frames,
         set(stations["station_id"].dropna().astype(str)) | set(compressors["station_id"].dropna().astype(str)),
@@ -469,6 +475,7 @@ def run_inventory(template_path, config=None, use_posterior=True, preserve_run_s
     # consolidated inventory workbook; category_inputs only selects methods.
     category_inputs = category_inputs or {}
 
+    report(25, "Building source-level prior and posterior distributions")
     engines = build_engine_distributions(stack_df, cfg)
     sources = build_source_distributions(bu_long, td_df, cfg)
     # Emission-factor distributions replace BU/TD-updated distributions.
@@ -504,6 +511,7 @@ def run_inventory(template_path, config=None, use_posterior=True, preserve_run_s
     # Routine pneumatics: each type can use an editable scf CH4/h factor or
     # observed per-device kg CH4/h rates from the same workbook. Include zero
     # observations; they represent inspected devices that did not emit.
+    report(40, "Resolving routine pneumatic measurements and factors")
     routine_pneumatic_rates = {}
     routine_pneumatic_inputs = routine_pneumatic_inputs or {}
     if any(v.get("mode") == "measurement" for v in routine_pneumatic_inputs.values()):
@@ -623,8 +631,11 @@ def run_inventory(template_path, config=None, use_posterior=True, preserve_run_s
         return st_samples, asset_arr, group_contrib, comp_contrib
 
     # ---- Posterior (primary) and prior (baseline) passes ----
+    report(52, "Calculating measurement-integrated station inventories")
     station_samples, asset, post_groups, post_components = run_pass(True)
+    report(68, "Calculating bottom-up baseline inventories")
     station_prior_samples, asset_prior, prior_groups, prior_components = run_pass(False)
+    report(78, "Summarizing compressor and station results")
 
     # Select the component breakdown matching the requested mode.
     primary_components = post_components if use_posterior else prior_components
@@ -690,6 +701,7 @@ def run_inventory(template_path, config=None, use_posterior=True, preserve_run_s
     } for cat, d in sources.items()]
     category_summary = pd.DataFrame(cat_rows).sort_values("category").reset_index(drop=True)
 
+    report(88, "Aggregating asset totals and source-category contributions")
     # ---- Asset annual emissions by source category (L4 vs L5), full resolution ----
     category_names = ["exhaust", "seals", "bdv", "iso", "tanks", "leaks", "pneumatics", "Additional sources", "Release events", "Component leaks"]
     category_display = {
@@ -740,6 +752,7 @@ def run_inventory(template_path, config=None, use_posterior=True, preserve_run_s
         **{f"p{p}_mt_yr": float(np.percentile(asset, p)) for p in cfg.percentiles},
     }
 
+    report(100, "Model run complete")
     return InventoryResult(
         per_station=per_station,
         per_compressor=per_compressor,

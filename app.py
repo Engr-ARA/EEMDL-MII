@@ -477,6 +477,11 @@ if run_clicked:
         st.error("Negative measurement rates are not permitted for: "
                  + ", ".join(invalid_measurements))
         st.stop()
+    progress = st.progress(0, text="Starting MII model…")
+
+    def _update_progress(percent, message):
+        progress.progress(percent, text=f"{percent}% · {message}")
+
     try:
         result = run_inventory(
             model_input,
@@ -485,8 +490,10 @@ if run_clicked:
             preserve_run_settings=True,
             category_inputs=category_inputs,
             routine_pneumatic_inputs=routine_inputs,
+            progress_callback=_update_progress,
         )
     except Exception as e:
+        progress.empty()
         st.error(f"Could not process the file: {e}")
         st.exception(e)
         st.stop()
@@ -502,6 +509,7 @@ if run_clicked:
         for cat, ent in (category_inputs if category_inputs else
             {cat: {"mode": "measurement"} for cat, _, _ in SOURCE_CATEGORIES}).items()] + routine_audit
 
+    progress.progress(100, text="100% · Model run complete")
     st.success(
         f"✓ Model run complete — {result.config.n_resamples:,} bootstrap/Monte Carlo iterations used."
     )
@@ -543,6 +551,8 @@ def _show(fig, fname):
                        key=f"dl_{fname}")
 
 st.header("5 · Results")
+
+# Audit metadata used by the Data quality tab and export workbook.
 _audit = pd.DataFrame(st.session_state.get("mii_input_audit", []))
 if not _audit.empty:
     _audit["method_group"] = _audit.apply(
@@ -553,77 +563,6 @@ if not _audit.empty:
 else:
     _counts = pd.Series(dtype="int64")
 
-# ---- Asset summary ------------------------------------------------------
-st.header("Asset total")
-fs = result.asset_summary
-c1, c2, c3, c4 = st.columns(4)
-c1.metric("Mean (mt CH₄/yr)", f"{fs['mean_mt_yr']:,.0f}")
-c2.metric("10th percentile", f"{fs['p10_mt_yr']:,.0f}")
-c3.metric("Median", f"{fs['p50_mt_yr']:,.0f}")
-c4.metric("90th percentile", f"{fs['p90_mt_yr']:,.0f}")
-
-# Asset distribution histogram
-st.subheader("Asset-total distribution")
-import matplotlib.pyplot as _plt
-_fig, _ax = _plt.subplots(figsize=(7, 3.5), dpi=150)
-_samples = result.asset_total_samples
-_ax.hist(_samples, bins=40, color="#1f5fbf", alpha=0.85, edgecolor="white", linewidth=0.3)
-_ax.axvline(fs["mean_mt_yr"], color="red", linestyle="--", linewidth=1.4,
-            label=f"Mean {fs['mean_mt_yr']:,.0f}")
-_ax.axvline(fs["p10_mt_yr"], color="gray", linestyle=":", linewidth=1.2,
-            label=f"P10 {fs['p10_mt_yr']:,.0f}")
-_ax.axvline(fs["p90_mt_yr"], color="gray", linestyle=":", linewidth=1.2,
-            label=f"P90 {fs['p90_mt_yr']:,.0f}")
-_ax.set_xlabel("Asset annual emissions (mt CH$_4$ yr$^{-1}$)")
-_ax.set_ylabel("Frequency")
-_ax.legend(fontsize=8, frameon=False)
-_ax.set_yticks([])
-_fig.tight_layout()
-_show(_fig, "Asset_total_distribution.png")
-
-# ---- Asset breakdown by source category ---------------------------------
-st.header("Asset total by source category")
-st.caption("How much each source category contributes to the asset total, "
-           "and how the estimate shifted from bottom-up (L4) to measurement-"
-           "integrated (L5).")
-
-fbc = result.asset_by_category
-if fbc is not None and len(fbc):
-    _fig2, _ax2 = _plt.subplots(figsize=(7.5, 4.2), dpi=150)
-    _y = range(len(fbc))
-    _ax2.barh(_y, fbc["L4_mt_yr"], height=0.38, color="#1f5fbf", alpha=0.85,
-             label="Bottom-up (L4)", align="edge")
-    _ax2.barh([i - 0.38 for i in _y], fbc["L5_mt_yr"], height=0.38, color="#e07b00",
-             alpha=0.85, label="Measurement-integrated (L5)", align="edge")
-    _ax2.set_yticks(_y)
-    _ax2.set_yticklabels(fbc["source_category"], fontsize=9)
-    _ax2.invert_yaxis()
-    _ax2.set_xlabel("Asset annual emissions (mt CH$_4$ yr$^{-1}$)")
-    _ax2.legend(fontsize=8, frameon=False)
-    _ax2.grid(True, axis="x", linewidth=0.3, alpha=0.4)
-    _fig2.tight_layout()
-    _show(_fig2, "Asset_total_by_source_category.png")
-
-    st.table(fbc.round(1).rename(columns={
-        "source_category": "Source category",
-        "L4_mt_yr": "L4 (mt/yr)",
-        "L5_mt_yr": "L5 (mt/yr)",
-        "pct_of_asset_L5": "% of asset (L5)",
-        "revision_mt_yr": "Revision (mt/yr)",
-        "pct_of_revision": "% of total revision",
-    }).set_index("Source category"))
-else:
-    st.info("Asset-by-category breakdown not available.")
-
-# ---- Per-station source-category stacked bar (moved up, right below the
-# L4/L5 asset breakdown figure) --------------------------------------------
-st.subheader("Source-category contribution by station")
-st.caption("Each bar is one station; segments show that station's source-category mix.")
-_show(figmod.figure_station_source_breakdown(result), "Figure_station_source_breakdown.png")
-
-# st.table renders as plain HTML (reliable in stlite/browser); st.dataframe
-# uses an interactive grid component that sometimes fails to load in the
-# browser build. We round numeric columns so the plain table stays readable.
 def _display_table(df):
     d = df.copy()
     for c in d.select_dtypes(include="number").columns:
@@ -636,43 +575,114 @@ def _display_table(df):
             break
     return d
 
-# ---- Per-station --------------------------------------------------------
-st.header("Per-station estimates")
-st.table(_display_table(result.per_station))
 
-# ---- Per-compressor -----------------------------------------------------
-st.header("Per-compressor breakdown")
-st.caption("Each row is one physical compressor unit. Exhaust is zero for "
-           "electric-driven units by construction.")
-st.table(_display_table(result.per_compressor))
 
-# ---- Category prior vs posterior ---------------------------------------
-st.header("Source categories: prior vs posterior")
-st.caption("Mean emission rate (kg/hr) before and after integrating TD detections.")
-st.table(_display_table(result.category_summary))
+tab_overview, tab_sources, tab_stations, tab_recon, tab_quality, tab_export = st.tabs(
+    ["Overview", "Sources", "Stations", "Reconciliation", "Data quality", "Export"]
+)
 
-# ---- Figures (manuscript 2, 4) -------------------------------------------
-st.header("Figures")
-st.caption("Prior/posterior distributions, matching the manuscript.")
+with tab_overview:
+    st.subheader("Asset methane inventory")
+    fs = result.asset_summary
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Mean (mt CH₄/yr)", f"{fs['mean_mt_yr']:,.0f}")
+    c2.metric("10th percentile", f"{fs['p10_mt_yr']:,.0f}")
+    c3.metric("Median", f"{fs['p50_mt_yr']:,.0f}")
+    c4.metric("90th percentile", f"{fs['p90_mt_yr']:,.0f}")
 
-tab2, tab4 = st.tabs(["Fig 2 — Priors", "Fig 4 — Prior vs Posterior"])
+    import matplotlib.pyplot as _plt
+    _fig, _ax = _plt.subplots(figsize=(7, 3.5), dpi=150)
+    _samples = result.asset_total_samples
+    _ax.hist(_samples, bins=40, color="#1f5fbf", alpha=0.85, edgecolor="white", linewidth=0.3)
+    _ax.axvline(fs["mean_mt_yr"], color="red", linestyle="--", linewidth=1.4,
+                label=f"Mean {fs['mean_mt_yr']:,.0f}")
+    _ax.axvline(fs["p10_mt_yr"], color="gray", linestyle=":", linewidth=1.2,
+                label=f"P10 {fs['p10_mt_yr']:,.0f}")
+    _ax.axvline(fs["p90_mt_yr"], color="gray", linestyle=":", linewidth=1.2,
+                label=f"P90 {fs['p90_mt_yr']:,.0f}")
+    _ax.set_xlabel("Asset annual emissions (mt CH$_4$ yr$^{-1}$)")
+    _ax.set_ylabel("Frequency")
+    _ax.legend(fontsize=8, frameon=False)
+    _ax.set_yticks([])
+    _fig.tight_layout()
+    _show(_fig, "Asset_total_distribution.png")
 
-with tab2:
-    _show(figmod.figure2_prior_distributions(result), "Figure2_prior_distributions.png")
-with tab4:
-    _show(figmod.figure4_prior_posterior(result), "Figure4_prior_posterior.png")
+    fbc = result.asset_by_category
+    if fbc is not None and len(fbc):
+        st.subheader("Largest source contributions")
+        _overview = fbc[["source_category", "L5_mt_yr", "pct_of_asset_L5"]].copy().head(7)
+        st.table(_overview.round(1).rename(columns={
+            "source_category": "Source category",
+            "L5_mt_yr": "Annual emissions (mt/yr)",
+            "pct_of_asset_L5": "% of asset",
+        }).set_index("Source category"))
 
-# ---- Data quality and method details ----------------------------------------
-st.header("Data quality & method details")
+with tab_sources:
+    st.subheader("Asset total by source category")
+    st.caption("Bottom-up (L4) versus measurement-integrated (L5) annual emissions.")
+    fbc = result.asset_by_category
+    if fbc is not None and len(fbc):
+        _fig2, _ax2 = _plt.subplots(figsize=(7.5, 4.2), dpi=150)
+        _y = range(len(fbc))
+        _ax2.barh(_y, fbc["L4_mt_yr"], height=0.38, color="#1f5fbf", alpha=0.85,
+                  label="Bottom-up (L4)", align="edge")
+        _ax2.barh([i - 0.38 for i in _y], fbc["L5_mt_yr"], height=0.38, color="#e07b00",
+                  alpha=0.85, label="Measurement-integrated (L5)", align="edge")
+        _ax2.set_yticks(_y)
+        _ax2.set_yticklabels(fbc["source_category"], fontsize=9)
+        _ax2.invert_yaxis()
+        _ax2.set_xlabel("Asset annual emissions (mt CH$_4$ yr$^{-1}$)")
+        _ax2.legend(fontsize=8, frameon=False)
+        _ax2.grid(True, axis="x", linewidth=0.3, alpha=0.4)
+        _fig2.tight_layout()
+        _show(_fig2, "Asset_total_by_source_category.png")
+        st.table(fbc.round(1).rename(columns={
+            "source_category": "Source category",
+            "L4_mt_yr": "L4 (mt/yr)",
+            "L5_mt_yr": "L5 (mt/yr)",
+            "pct_of_asset_L5": "% of asset (L5)",
+            "revision_mt_yr": "Revision (mt/yr)",
+            "pct_of_revision": "% of total revision",
+        }).set_index("Source category"))
+    else:
+        st.info("Asset-by-category breakdown not available.")
 
-if int(_counts.get("Temporary placeholder", 0)):
-    st.error(
-        "Results contain temporary, unverified factors. These estimates are for demonstration only, "
-        "not OGMP reporting or compliance use."
-    )
+    st.subheader("Source distributions")
+    fig_tabs = st.tabs(["Prior distributions", "Prior vs posterior"])
+    with fig_tabs[0]:
+        _show(figmod.figure2_prior_distributions(result), "Figure2_prior_distributions.png")
+    with fig_tabs[1]:
+        _show(figmod.figure4_prior_posterior(result), "Figure4_prior_posterior.png")
 
-with st.expander("Input-method details", expanded=False):
-    st.caption("Estimation method used for each configured source category in this run.")
+with tab_stations:
+    st.subheader("Source-category contribution by station")
+    st.caption("Each bar is one station; segments show that station's source-category mix.")
+    _show(figmod.figure_station_source_breakdown(result), "Figure_station_source_breakdown.png")
+    st.subheader("Per-station estimates")
+    st.table(_display_table(result.per_station))
+    st.subheader("Per-compressor breakdown")
+    st.caption("Each row is one physical compressor unit. Exhaust is zero for electric-driven units.")
+    st.table(_display_table(result.per_compressor))
+
+with tab_recon:
+    st.subheader("Source categories: prior vs posterior")
+    st.caption("Mean emission rate before and after integrating eligible TD detections.")
+    st.table(_display_table(result.category_summary))
+    _show(figmod.figure4_prior_posterior(result), "Figure4_prior_posterior_reconciliation.png")
+    st.subheader("TD attribution")
+    if result.td_attribution_audit is not None and not result.td_attribution_audit.empty:
+        st.table(result.td_attribution_audit.fillna(""))
+    else:
+        st.info("No TD attribution records were provided; legacy TD processing was used.")
+
+with tab_quality:
+    if int(_counts.get("Temporary placeholder", 0)):
+        st.error(
+            "Results contain temporary, unverified factors. These estimates are for demonstration only, "
+            "not OGMP reporting or compliance use."
+        )
+
+    st.subheader("Input methods")
     if not _audit.empty:
         st.table(
             _audit[["category", "method_group", "rate", "units", "cv",
@@ -681,7 +691,13 @@ with st.expander("Input-method details", expanded=False):
     else:
         st.info("No input-method audit information is available.")
 
-with st.expander("Additional sources, release events & shared fuel", expanded=False):
+    st.subheader("Validation")
+    if len(validation_issues):
+        st.table(validation_issues)
+    else:
+        st.success("No structural or operational issues detected by automated checks.")
+
+    st.subheader("Additional sources and overrides")
     if result.additional_source_audit is not None and not result.additional_source_audit.empty:
         st.table(result.additional_source_audit.round(3))
     else:
@@ -689,23 +705,12 @@ with st.expander("Additional sources, release events & shared fuel", expanded=Fa
     if result.fuel_allocation_audit is not None and not result.fuel_allocation_audit.empty:
         st.markdown("**Shared fuel-meter allocation**")
         st.table(result.fuel_allocation_audit.round(3))
-
-with st.expander("TD attribution & station overrides", expanded=False):
-    if result.td_attribution_audit is not None and not result.td_attribution_audit.empty:
-        st.caption(
-            "Only explicitly resolved, unmatched detections contribute to source-specific TD updates. "
-            "Event-matched and unresolved detections are excluded."
-        )
-        st.table(result.td_attribution_audit.fillna(""))
-    else:
-        st.info("No TD attribution records were provided; legacy TD processing was used.")
     if result.station_override_audit is not None and not result.station_override_audit.empty:
         st.markdown("**Station-specific factor overrides**")
         st.table(result.station_override_audit.fillna(""))
 
-# ---- Downloads ----------------------------------------------------------
-st.header("Export results")
-
+with tab_export:
+    st.subheader("Export results")
 def build_results_xlsx() -> bytes:
     buf = io.BytesIO()
     with pd.ExcelWriter(buf, engine="openpyxl") as xw:
@@ -737,6 +742,12 @@ def build_results_xlsx() -> bytes:
         }]).to_excel(xw, sheet_name="Run_Config", index=False)
     return buf.getvalue()
 
-st.download_button("Download results (.xlsx)", build_results_xlsx(),
-                   "MII_results.xlsx",
-                   mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+    st.download_button("Download results (.xlsx)", build_results_xlsx(),
+                       "MII_results.xlsx",
+                       mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    if len(validation_issues):
+        st.download_button("Download validation report (.csv)",
+                           validation_issues.to_csv(index=False).encode(),
+                           "MII_validation_report.csv", mime="text/csv", key="validation_export_tab")
+
