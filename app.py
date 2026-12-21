@@ -207,13 +207,21 @@ except Exception as exc:
     st.stop()
 
 st.markdown("**Workbook recognized**")
+st.caption(f"{uploaded.name} · {len(file_bytes) / 1024:,.1f} KB")
 _m1, _m2, _m3, _m4, _m5 = st.columns(5)
 _m1.metric("Stations", workbook_summary["stations"])
 _m2.metric("Compressors", workbook_summary["compressors"])
 _m3.metric("BU measurements", workbook_summary["bu_measurements"])
 _m4.metric("TD detections", workbook_summary["td_detections"])
-_m5.metric("Measurement coverage", f'{workbook_summary["measurement_coverage"]}/21')
-st.caption("Counts use unique nonblank station/compressor IDs and valid nonnegative measurement rows in the uploaded workbook.")
+_m5.metric(
+    "Measured source categories",
+    f'{workbook_summary["measurement_coverage"]}/21',
+    help="Configurable source categories with at least one valid workbook measurement; this is not the share of annual emissions measured.",
+)
+st.caption(
+    "Measured source categories = configurable source categories with at least one valid measurement in the workbook. "
+    "It is not a percentage of annual emissions."
+)
 
 # Pre-run structural and operational validation (not a substitute for QA of inputs).
 validation_issues = pd.concat([validate_workbook(file_bytes), validate_phase2(file_bytes), validate_phase3(file_bytes)], ignore_index=True)
@@ -232,8 +240,6 @@ if len(errors):
     st.stop()
 if len(warnings):
     st.warning("Review the input warnings. The model can still run; survey-level leak records take precedence over station fallback values.")
-file_hash = hashlib.sha256(file_bytes).hexdigest()
-st.success(f"File loaded: {uploaded.name} ({len(file_bytes) / 1024:,.1f} KB)")
 
 @st.cache_data(show_spinner=False)
 def inspect_measurements(workbook_bytes):
@@ -440,7 +446,7 @@ _r1, _r2, _r3, _r4 = st.columns(4)
 _r1.metric("Measurement", _method_counts["Measurement"])
 _r2.metric("EPA EF", _method_counts["EPA EF"])
 _r3.metric("Operator EF", _method_counts["Operator EF"])
-_r4.metric("Blocking errors", len(errors))
+_r4.metric("Iterations", f"{requested_resamples:,}")
 
 run_clicked = st.button(
     "Run MII model",
@@ -537,11 +543,6 @@ def _show(fig, fname):
                        key=f"dl_{fname}")
 
 st.header("5 · Results")
-# ---- Input-method summary (auditable; no ungrounded emission allocation) ----
-st.header("Input-method summary")
-st.caption("Methods and factor provenance for 21 source categories, including four routine pneumatic device types. "
-           "The counts below describe source categories, **not** percentages of annual emissions. "
-           "Mixed-method annual-emissions attribution requires source-resolved contributions.")
 _audit = pd.DataFrame(st.session_state.get("mii_input_audit", []))
 if not _audit.empty:
     _audit["method_group"] = _audit.apply(
@@ -549,14 +550,8 @@ if not _audit.empty:
         ("Temporary placeholder" if "TEMPORARY" in str(r["factor_status"]) else
          ("EPA factor" if r["basis"].startswith("EPA") else "Operator factor")), axis=1)
     _counts = _audit["method_group"].value_counts()
-    _cols = st.columns(4)
-    for _col, _name in zip(_cols, ["Measurement", "EPA factor", "Operator factor", "Temporary placeholder"]):
-        _col.metric(_name, int(_counts.get(_name, 0)))
-    st.table(_audit[["category", "method_group", "rate", "units", "cv", "emitting_fraction", "factor_status"]].fillna("—"))
-    if int(_counts.get("Temporary placeholder", 0)):
-        st.error("Results contain temporary, unverified factors. These estimates are for demonstration only, "
-                 "not OGMP reporting or compliance use.")
-    st.caption("Routine pneumatic devices are included in the source-category selection and Excel audit export.")
+else:
+    _counts = pd.Series(dtype="int64")
 
 # ---- Asset summary ------------------------------------------------------
 st.header("Asset total")
@@ -667,27 +662,46 @@ with tab2:
 with tab4:
     _show(figmod.figure4_prior_posterior(result), "Figure4_prior_posterior.png")
 
-# ---- Phase 2 additions --------------------------------------------------
-st.header("Additional sources and release events")
-st.caption("Optional workbook sheets support dehydrators, flares, heaters, CCVs, blowdowns, and component-level leaks. These are annual engineering/carry-through estimates, not automatically TD-updated. A station with Component_Leaks rows uses those instead of the legacy equipment-leak calculation.")
-if result.additional_source_audit is not None and not result.additional_source_audit.empty:
-    st.table(result.additional_source_audit.round(3))
-else:
-    st.info("No additional source or event records were provided.")
-if result.fuel_allocation_audit is not None and not result.fuel_allocation_audit.empty:
-    st.subheader("Shared fuel-meter allocation")
-    st.table(result.fuel_allocation_audit.round(3))
+# ---- Data quality and method details ----------------------------------------
+st.header("Data quality & method details")
 
-# ---- Phase 3 audit --------------------------------------------------------
-st.header("TD attribution and station overrides")
-if result.td_attribution_audit is not None and not result.td_attribution_audit.empty:
-    st.caption("Only explicitly resolved, unmatched detections contribute to source-specific TD updates. Event-matched and unresolved detections are excluded.")
-    st.table(result.td_attribution_audit.fillna(""))
-else:
-    st.info("Legacy TD processing: no TD_Attribution sheet records provided.")
-if result.station_override_audit is not None and not result.station_override_audit.empty:
-    st.subheader("Station-specific factor overrides")
-    st.table(result.station_override_audit.fillna(""))
+if int(_counts.get("Temporary placeholder", 0)):
+    st.error(
+        "Results contain temporary, unverified factors. These estimates are for demonstration only, "
+        "not OGMP reporting or compliance use."
+    )
+
+with st.expander("Input-method details", expanded=False):
+    st.caption("Estimation method used for each configured source category in this run.")
+    if not _audit.empty:
+        st.table(
+            _audit[["category", "method_group", "rate", "units", "cv",
+                    "emitting_fraction", "factor_status"]].fillna("—")
+        )
+    else:
+        st.info("No input-method audit information is available.")
+
+with st.expander("Additional sources, release events & shared fuel", expanded=False):
+    if result.additional_source_audit is not None and not result.additional_source_audit.empty:
+        st.table(result.additional_source_audit.round(3))
+    else:
+        st.info("No additional source or event records were provided.")
+    if result.fuel_allocation_audit is not None and not result.fuel_allocation_audit.empty:
+        st.markdown("**Shared fuel-meter allocation**")
+        st.table(result.fuel_allocation_audit.round(3))
+
+with st.expander("TD attribution & station overrides", expanded=False):
+    if result.td_attribution_audit is not None and not result.td_attribution_audit.empty:
+        st.caption(
+            "Only explicitly resolved, unmatched detections contribute to source-specific TD updates. "
+            "Event-matched and unresolved detections are excluded."
+        )
+        st.table(result.td_attribution_audit.fillna(""))
+    else:
+        st.info("No TD attribution records were provided; legacy TD processing was used.")
+    if result.station_override_audit is not None and not result.station_override_audit.empty:
+        st.markdown("**Station-specific factor overrides**")
+        st.table(result.station_override_audit.fillna(""))
 
 # ---- Downloads ----------------------------------------------------------
 st.header("Export results")
