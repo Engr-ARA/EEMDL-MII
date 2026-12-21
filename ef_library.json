@@ -1,0 +1,104 @@
+{
+  "2SLB": {
+    "rate": 0.658,
+    "status": "EPA verified",
+    "citation": "40 CFR 98 Subpart W, Table W-7, 2-stroke lean-burn reciprocating engine; https://www.govinfo.gov/content/pkg/CFR-2025-title40-vol23/xhtml/CFR-2025-title40-vol23-part98-subpartW.html",
+    "note": "EPA factor expressed in kg CH4/MMBtu; check engine and reporting applicability."
+  },
+  "4SLB": {
+    "rate": 0.522,
+    "status": "EPA verified",
+    "citation": "40 CFR 98 Subpart W, Table W-7, 4-stroke lean-burn reciprocating engine; https://www.govinfo.gov/content/pkg/CFR-2025-title40-vol23/xhtml/CFR-2025-title40-vol23-part98-subpartW.html",
+    "note": "EPA factor expressed in kg CH4/MMBtu; check engine and reporting applicability."
+  },
+  "Turbine": {
+    "rate": 0.004,
+    "status": "EPA verified",
+    "citation": "40 CFR 98 Subpart W, Table W-7, gas turbine; https://www.govinfo.gov/content/pkg/CFR-2025-title40-vol23/xhtml/CFR-2025-title40-vol23-part98-subpartW.html",
+    "note": "EPA factor expressed in kg CH4/MMBtu; check engine and reporting applicability."
+  },
+  "RPV_Op": {
+    "rate": 0.1,
+    "status": "TEMPORARY PLACEHOLDER \u2014 NOT EPA",
+    "citation": "TEMPORARY SOFTWARE TEST VALUE \u2014 replace with validated operator/EPA factor",
+    "note": "0.1 kg CH4/h is an arbitrary software-testing placeholder, not a scientifically supported factor. Not for reporting."
+  },
+  "RPV_Stdby": {
+    "rate": 0.1,
+    "status": "TEMPORARY PLACEHOLDER \u2014 NOT EPA",
+    "citation": "TEMPORARY SOFTWARE TEST VALUE \u2014 replace with validated operator/EPA factor",
+    "note": "0.1 kg CH4/h is an arbitrary software-testing placeholder, not a scientifically supported factor. Not for reporting."
+  },
+  "DSV_Op": {
+    "rate": 0.1,
+    "status": "TEMPORARY PLACEHOLDER \u2014 NOT EPA",
+    "citation": "TEMPORARY SOFTWARE TEST VALUE \u2014 replace with validated operator/EPA factor",
+    "note": "0.1 kg CH4/h is an arbitrary software-testing placeholder, not a scientifically supported factor. Not for reporting."
+  },
+  "DSV_Stdby": {
+    "rate": 0.1,
+    "status": "TEMPORARY PLACEHOLDER \u2014 NOT EPA",
+    "citation": "TEMPORARY SOFTWARE TEST VALUE \u2014 replace with validated operator/EPA factor",
+    "note": "0.1 kg CH4/h is an arbitrary software-testing placeholder, not a scientifically supported factor. Not for reporting."
+  },
+  "WSV_Op": {
+    "rate": 0.1,
+    "status": "TEMPORARY PLACEHOLDER \u2014 NOT EPA",
+    "citation": "TEMPORARY SOFTWARE TEST VALUE \u2014 replace with validated operator/EPA factor",
+    "note": "0.1 kg CH4/h is an arbitrary software-testing placeholder, not a scientifically supported factor. Not for reporting."
+  },
+  "BDV_Recip_Op": {
+    "rate": 0.1,
+    "status": "TEMPORARY PLACEHOLDER \u2014 NOT EPA",
+    "citation": "TEMPORARY SOFTWARE TEST VALUE \u2014 replace with validated operator/EPA factor",
+    "note": "0.1 kg CH4/h is an arbitrary software-testing placeholder, not a scientifically supported factor. Not for reporting."
+  },
+  "BDV_Recip_Stdby": {
+    "rate": 0.1,
+    "status": "TEMPORARY PLACEHOLDER \u2014 NOT EPA",
+    "citation": "TEMPORARY SOFTWARE TEST VALUE \u2014 replace with validated operator/EPA factor",
+    "note": "0.1 kg CH4/h is an arbitrary software-testing placeholder, not a scientifically supported factor. Not for reporting."
+  },
+  "BDV_Cent_Op": {
+    "rate": 0.1,
+    "status": "TEMPORARY PLACEHOLDER \u2014 NOT EPA",
+    "citation": "TEMPORARY SOFTWARE TEST VALUE \u2014 replace with validated operator/EPA factor",
+    "note": "0.1 kg CH4/h is an arbitrary software-testing placeholder, not a scientifically supported factor. Not for reporting."
+  },
+  "BDV_Cent_Stdby": {
+    "rate": 0.1,
+    "status": "TEMPORARY PLACEHOLDER \u2014 NOT EPA",
+    "citation": "TEMPORARY SOFTWARE TEST VALUE \u2014 replace with validated operator/EPA factor",
+    "note": "0.1 kg CH4/h is an arbitrary software-testing placeholder, not a scientifically supported factor. Not for reporting."
+  },
+  "ISO_Recip": {
+    "rate": 0.1,
+    "status": "TEMPORARY PLACEHOLDER \u2014 NOT EPA",
+    "citation": "TEMPORARY SOFTWARE TEST VALUE \u2014 replace with validated operator/EPA factor",
+    "note": "0.1 kg CH4/h is an arbitrary software-testing placeholder, not a scientifically supported factor. Not for reporting."
+  },
+  "ISO_Cent": {
+    "rate": 0.1,
+    "status": "TEMPORARY PLACEHOLDER \u2014 NOT EPA",
+    "citation": "TEMPORARY SOFTWARE TEST VALUE \u2014 replace with validated operator/EPA factor",
+    "note": "0.1 kg CH4/h is an arbitrary software-testing placeholder, not a scientifically supported factor. Not for reporting."
+  },
+  "Tank": {
+    "rate": 0.1,
+    "status": "TEMPORARY PLACEHOLDER \u2014 NOT EPA",
+    "citation": "TEMPORARY SOFTWARE TEST VALUE \u2014 replace with validated operator/EPA factor",
+    "note": "0.1 kg CH4/h is an arbitrary software-testing placeholder, not a scientifically supported factor. Not for reporting."
+  },
+  "Leak": {
+    "rate": 0.1,
+    "status": "TEMPORARY PLACEHOLDER \u2014 NOT EPA",
+    "citation": "TEMPORARY SOFTWARE TEST VALUE \u2014 replace with validated operator/EPA factor",
+    "note": "0.1 kg CH4/h is an arbitrary software-testing placeholder, not a scientifically supported factor. Not for reporting."
+  },
+  "Pneumatic": {
+    "rate": 0.1,
+    "status": "TEMPORARY PLACEHOLDER \u2014 NOT EPA",
+    "citation": "TEMPORARY SOFTWARE TEST VALUE \u2014 replace with validated operator/EPA factor",
+    "note": "0.1 kg CH4/h is an arbitrary software-testing placeholder, not a scientifically supported factor. Not for reporting."
+  }
+}
