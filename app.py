@@ -87,6 +87,17 @@ st.markdown("""
       background: #FFFFFF;
       text-align: left;
   }
+  [data-testid="stDownloadButton"] button {
+      background-color: #FFF1E6 !important;
+      border: 1px solid #BF5700 !important;
+      color: #8C3F00 !important;
+      font-weight: 600 !important;
+  }
+  [data-testid="stDownloadButton"] button:hover {
+      background-color: #FBE2CF !important;
+      border-color: #8C3F00 !important;
+      color: #6F3200 !important;
+  }
 </style>
 """, unsafe_allow_html=True)
 
@@ -105,11 +116,12 @@ st.markdown(
     "and incorporates eligible aerial or site-level detections into the inventory estimate. Where an emission factor "
     "is selected, the factor is combined with the corresponding equipment activity data. "
     "The tool produces annual methane estimates at the station and asset levels, with source-category breakdowns "
-    "and quantified uncertainty. It is designed to support transparent inventory development and OGMP 2.0 reporting."
+    "and quantified uncertainty. It is designed to support transparent inventory development and OGMP 2.0 reporting. "
+    "**Your data never leaves your browser; all computation runs locally.**"
 )
 st.caption(
     "Read the paper: [Raji et al., Environmental Science & Technology (2026)]"
-    "(https://doi.org/10.1021/acs.est.6c14604) · In the GitHub Pages deployment, workbook data are processed locally in your browser."
+    "(https://doi.org/10.1021/acs.est.6c14604)"
 )
 st.markdown(
     '<div class="mii-workflow">1 Upload &nbsp;→&nbsp; 2 Validate &nbsp;→&nbsp; 3 Configure &nbsp;→&nbsp; 4 Run &nbsp;→&nbsp; 5 Results</div>',
@@ -147,7 +159,7 @@ with st.sidebar:
 
 # ---- One consolidated workbook for all measurements ------------------------
 st.subheader("1 · Upload inventory")
-uploaded = st.file_uploader("Upload one completed MII inventory workbook (.xlsx)", type=["xlsx"])
+uploaded = st.file_uploader("Upload your workbook with activity data and whatever measurement data you have (.xlsx)", type=["xlsx"])
 if uploaded is None:
     for _key in ("mii_result", "mii_run_key", "mii_input_audit"):
         st.session_state.pop(_key, None)
@@ -243,7 +255,7 @@ except Exception as exc:
     st.error(f"Could not inspect workbook contents: {exc}")
     st.stop()
 
-st.markdown("**Workbook found**")
+st.markdown("**Workbook summary**")
 _m1, _m2, _m3, _m4 = st.columns(4)
 _m1.metric("Stations", workbook_summary["stations"])
 _m2.metric("Compressors", workbook_summary["compressors"])
@@ -258,7 +270,7 @@ st.subheader("2 · Validate")
 with st.expander(f"Input validation: {len(errors)} error(s), {len(warnings)} warning(s)", expanded=len(errors)>0):
     if len(validation_issues):
         st.table(validation_issues)
-        st.download_button("Download validation report (.csv)", validation_issues.to_csv(index=False).encode(),
+        st.download_button("Download validation report", validation_issues.to_csv(index=False).encode(),
                            "MII_validation_report.csv", mime="text/csv")
     else:
         st.success("No structural or operational issues detected by automated checks.")
@@ -574,7 +586,7 @@ def _show(fig, fname):
     fig.savefig(buf, format="png", bbox_inches="tight", dpi=FIG_DPI, facecolor="white")
     png = buf.getvalue()
     st.image(png, use_container_width=True)
-    st.download_button(f"Download {fname}", png, fname, mime="image/png",
+    st.download_button("Download figure", png, fname, mime="image/png",
                        key=f"dl_{fname}")
 
 st.header("5 · Results")
@@ -612,11 +624,9 @@ def _display_table(df):
     })
     return d
 
-def _html_table(df, index_col=None):
-    d = df.copy()
-    if index_col and index_col in d.columns:
-        d = d.set_index(index_col)
-    html = d.to_html(
+def _html_table(df):
+    html = df.to_html(
+        index=False,
         escape=False,
         border=0,
         classes="mii-result-table",
@@ -713,8 +723,8 @@ with tab_sources:
             "pct_of_asset_L5": "% of asset (L5)",
             "revision_mt_yr": "L5 − L4 (mt CH₄/yr)",
             "pct_of_revision": "% of total revision",
-        }).set_index("Source category")
-        _html_table(_source_table.reset_index(), index_col="Source category")
+        })
+        _html_table(_source_table)
     else:
         st.info("Asset-by-category breakdown not available.")
 
@@ -731,17 +741,17 @@ with tab_stations:
     _show(figmod.figure_station_source_breakdown(result), "Figure_station_source_breakdown.png")
 
     st.subheader("Per-station estimates")
-    _html_table(_display_table(result.per_station), index_col="Station")
+    _html_table(_display_table(result.per_station))
 
     st.subheader("Per-compressor breakdown")
     st.caption("Each row is one physical compressor unit. Exhaust is zero for electric-driven units.")
-    _html_table(_display_table(result.per_compressor), index_col="Compressor")
+    _html_table(_display_table(result.per_compressor))
 
 with tab_export:
     st.subheader("Export results")
     st.caption("Download the complete model results and validation record.")
     st.download_button(
-        "Download results (.xlsx)",
+        "Download results",
         build_results_xlsx(),
         "MII_results.xlsx",
         mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
