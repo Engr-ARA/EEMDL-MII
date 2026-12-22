@@ -383,16 +383,16 @@ for i in range(0, len(ALL_SOURCE_CARDS), 3):
                 if kind == "standard":
                     default = EPA_FACTOR_LIBRARY[key]
                     nonzero_n = measurement_counts[key]["positive"]
+                    st.caption(f"{nonzero_n} nonzero measurement{'s' if nonzero_n != 1 else ''}")
                     measurement_available = nonzero_n >= 2
                     choices = (["Measurement data", "EPA emission factor", "Operator emission factor"]
                                if measurement_available else
                                ["EPA emission factor", "Operator emission factor"])
-                    if not measurement_available:
-                        st.warning(f"{nonzero_n} nonzero measurement(s)")
                     choice = st.selectbox(
-                        "Data basis",
+                        "Estimation method",
                         choices,
                         key=f"basis_{key}",
+                        label_visibility="collapsed",
                     )
                     if choice == "Measurement data":
                         category_inputs[key] = {"mode": "measurement"}
@@ -426,13 +426,17 @@ for i in range(0, len(ALL_SOURCE_CARDS), 3):
                         _routine_df["device_type"].astype(str).str.strip() == key, "rate_kgh"], errors="coerce"
                     ) if {"device_type", "rate_kgh"}.issubset(_routine_df.columns) else pd.Series(dtype=float)
                     _routine_nonzero = int((_routine_values > 0).sum())
+                    st.caption(f"{_routine_nonzero} nonzero measurement{'s' if _routine_nonzero != 1 else ''}")
                     if _routine_nonzero >= 2 and not (_routine_values < 0).any():
                         _routine_choices = ["Measurement data", "EPA emission factor", "Operator emission factor"]
                     else:
                         _routine_choices = ["EPA emission factor", "Operator emission factor"]
-                        st.warning(f"{_routine_nonzero} nonzero measurement(s)")
-                    selected = st.selectbox("Data basis", _routine_choices,
-                        key=f"routine_basis_{key}")
+                    selected = st.selectbox(
+                        "Estimation method",
+                        _routine_choices,
+                        key=f"routine_basis_{key}",
+                        label_visibility="collapsed",
+                    )
                     if selected == "Measurement data":
                         if {"device_type", "rate_kgh"}.issubset(_routine_df.columns):
                             vals = pd.to_numeric(_routine_df.loc[
