@@ -60,6 +60,17 @@ st.markdown(f"""
       background: #FBFAF8; margin: 0.35rem 0 0.8rem 0; font-weight: 600;
       text-align: center; letter-spacing: 0.01em;
   }}
+  [data-testid="stTable"] thead th {{
+      font-weight: 700 !important;
+      color: #1f1f1f !important;
+  }}
+  [data-testid="stTable"] tbody th {{
+      font-weight: 700 !important;
+      color: #1f1f1f !important;
+  }}
+  [data-testid="stTable"] td {{
+      color: #252525 !important;
+  }}
 </style>
 """, unsafe_allow_html=True)
 
@@ -309,9 +320,10 @@ except Exception as exc:
 
 st.subheader("3 · Configure source methods")
 st.caption(
-    "Choose the data basis for each source. Measurements are read from the uploaded workbook; emission factors can use "
-    "a built-in EPA value or an operator-entered value. When an emission factor is selected, it replaces the measured "
-    "source-rate distribution for that source, and aerial detections are not used to update its emission rate."
+    "The tool pre-selects **Measurement data** when the uploaded workbook contains enough observations for that source, "
+    "and **EPA emission factor** when it does not. You can change an emission-factor source to an operator-specific factor. "
+    "For sources estimated with an emission factor, the factor is used in place of a measurement-derived rate distribution, "
+    "so aerial detections do not update that source's emission rate."
 )
 
 # Routine-pneumatic measurements are stored in the same master workbook.
@@ -387,10 +399,10 @@ for i in range(0, len(ALL_SOURCE_CARDS), 3):
                         _routine_df["device_type"].astype(str).str.strip() == key, "rate_kgh"], errors="coerce"
                     ) if {"device_type", "rate_kgh"}.issubset(_routine_df.columns) else pd.Series(dtype=float)
                     _routine_nonzero = int((_routine_values > 0).sum())
-                    _routine_choices = ["EPA emission factor", "Operator emission factor"]
                     if _routine_nonzero >= 2 and not (_routine_values < 0).any():
-                        _routine_choices.append("Measurement data")
+                        _routine_choices = ["Measurement data", "EPA emission factor", "Operator emission factor"]
                     else:
+                        _routine_choices = ["EPA emission factor", "Operator emission factor"]
                         st.warning(f"{_routine_nonzero} nonzero measurement(s)")
                     selected = st.selectbox("Data basis", _routine_choices,
                         key=f"routine_basis_{key}")
@@ -586,6 +598,16 @@ def _display_table(df):
             break
     return d
 
+def _styled_table(df):
+    return (
+        df.style
+        .set_table_styles([
+            {"selector": "th", "props": [("font-weight", "700"), ("color", "#1f1f1f")]},
+            {"selector": "td", "props": [("color", "#252525")]},
+        ])
+    )
+
+
 
 
 def build_results_xlsx() -> bytes:
@@ -661,7 +683,7 @@ with tab_sources:
         _ax2.barh([i - 0.38 for i in _y], fbc["L5_mt_yr"], height=0.38, color="#e07b00",
                   alpha=0.85, label="Measurement-integrated (L5)", align="edge")
         _ax2.set_yticks(_y)
-        _ax2.set_yticklabels(fbc["source_category"], fontsize=10, fontweight="bold")
+        _ax2.set_yticklabels(fbc["source_category"], fontsize=9)
         _ax2.invert_yaxis()
         _ax2.set_xlabel("Asset annual emissions (mt CH$_4$ yr$^{-1}$)")
         _ax2.legend(fontsize=8, frameon=False)
@@ -677,7 +699,13 @@ with tab_sources:
             "revision_mt_yr": "L5 − L4 (mt CH₄/yr)",
             "pct_of_revision": "% of total revision",
         }).set_index("Source category")
-        st.table(_source_table)
+        st.table(
+            _source_table.style
+            .set_table_styles([
+                {"selector": "th", "props": [("font-weight", "700"), ("color", "#1f1f1f")]},
+                {"selector": "td", "props": [("color", "#252525")]},
+            ])
+        )
     else:
         st.info("Asset-by-category breakdown not available.")
 
@@ -694,11 +722,11 @@ with tab_stations:
     _show(figmod.figure_station_source_breakdown(result), "Figure_station_source_breakdown.png")
 
     st.subheader("Per-station estimates")
-    st.table(_display_table(result.per_station))
+    st.table(_styled_table(_display_table(result.per_station)))
 
     st.subheader("Per-compressor breakdown")
     st.caption("Each row is one physical compressor unit. Exhaust is zero for electric-driven units.")
-    st.table(_display_table(result.per_compressor))
+    st.table(_styled_table(_display_table(result.per_compressor)))
 
 with tab_export:
     st.subheader("Export results")
