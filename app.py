@@ -30,55 +30,46 @@ st.set_page_config(page_title="EEMDL MII Tool", layout="wide")
 # .streamlit/config.toml, which covers buttons, sliders, and the active-tab
 # underline that CSS alone can't reach).
 BURNT_ORANGE = "#BF5700"
-st.markdown(f"""
+st.markdown("""
 <style>
-  h1, h2, h3 {{
-      color: {BURNT_ORANGE} !important;
-  }}
-  h1 {{
-      border-bottom: 3px solid {BURNT_ORANGE};
+  h1, h2, h3 {
+      color: #BF5700 !important;
+  }
+  h1 {
+      border-bottom: 3px solid #BF5700;
       padding-bottom: 0.3rem;
-  }}
-  a, a:visited {{
-      color: {BURNT_ORANGE} !important;
-  }}
-  [data-testid="stMetricValue"] {{
-      color: {BURNT_ORANGE};
-  }}
-  [data-testid="stSidebar"] {{
+  }
+  a, a:visited {
+      color: #BF5700 !important;
+  }
+  [data-testid="stMetricValue"] {
+      color: #BF5700;
+  }
+  [data-testid="stSidebar"] {
       background-color: #F7F3EF;
-  }}
-  .block-container {{
+  }
+  .block-container {
       padding-top: 2.4rem !important;
       padding-bottom: 2rem !important;
-  }}
-  [data-testid="stImage"] img {{
-      margin-bottom: -0.35rem;
-  }}
-  .mii-workflow {{
-      padding: 0.55rem 0.8rem; border: 1px solid #E5E1DC; border-radius: 0.5rem;
-      background: #FBFAF8; margin: 0.35rem 0 0.8rem 0; font-weight: 600;
-      text-align: center; letter-spacing: 0.01em;
-  }}
-  [data-testid="stTable"] thead th {{
-      font-weight: 700 !important;
-      color: #1f1f1f !important;
-  }}
-  [data-testid="stTable"] tbody th {{
-      font-weight: 700 !important;
-      color: #1f1f1f !important;
-  }}
-  [data-testid="stTable"] td {{
-      color: #252525 !important;
-  }}
-  .mii-result-table {{
+  }
+  .mii-workflow {
+      padding: 0.55rem 0.8rem;
+      border: 1px solid #E5E1DC;
+      border-radius: 0.5rem;
+      background: #FBFAF8;
+      margin: 0.35rem 0 0.8rem 0;
+      font-weight: 600;
+      text-align: center;
+      letter-spacing: 0.01em;
+  }
+  .mii-result-table {
       width: 100%;
       border-collapse: collapse;
       font-size: 0.92rem;
       color: #202020;
       margin: 0.35rem 0 1rem 0;
   }
-  .mii-result-table th {{
+  .mii-result-table th {
       font-weight: 700;
       color: #111111;
       background: #F5F5F5;
@@ -86,16 +77,16 @@ st.markdown(f"""
       border-bottom: 1px solid #D9D9D9;
       white-space: nowrap;
   }
-  .mii-result-table td {{
+  .mii-result-table td {
       color: #202020;
       padding: 0.42rem 0.6rem;
       border-bottom: 1px solid #ECECEC;
   }
-  .mii-result-table tbody th {{
+  .mii-result-table tbody th {
       font-weight: 700;
       background: #FFFFFF;
       text-align: left;
-  }}
+  }
 </style>
 """, unsafe_allow_html=True)
 
