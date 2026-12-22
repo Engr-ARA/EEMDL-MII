@@ -1,9 +1,44 @@
-# MII Hybrid Tool
+# EEMDL Measurement-Integrated Inventory (MII) Tool
 
-This version uses one consolidated `.xlsx` upload and one hybrid workflow. For each modeled source category, the operator selects measurement data, an EPA emission factor, or an operator emission factor. There is no separate measurement-only mode because the inventory can legitimately combine measurement-based and factor-based source estimates.
+## Overview
 
-The web interface is intentionally compact: two source configuration cards per row. Factor citation text is not requested on the page. Built-in EPA-factor provenance remains in the internal factor library/export where available; operator-entered factors are identified as operator inputs.
+The MII tool develops annual methane inventories for compressor stations using operational data, source-level measurements, and emission factors. For each applicable source category, operators can select measurement data or an emission factor. Measurement-based categories use bootstrap resampling to characterize source-level variability and incorporate eligible aerial or site-level detections. Emission-factor categories apply the selected factor to the corresponding equipment activity data.
 
-Publication: https://doi.org/10.1021/acs.est.6c14604
+The tool produces station- and asset-level annual methane estimates, source-category breakdowns, and quantified uncertainty. It supports transparent inventory development and OGMP 2.0 reporting.
 
-Phase 1 adds input documentation, validation, leak precedence, and station-specific LDAR fallbacks. Phase 2 adds optional additional sources, emission events, component-level leaks, and shared-fuel allocation. Phase 3 adds conservative TD attribution/event matching and station-specific factor overrides. TD_Detections now includes a unique `detection_id` field so TD_Attribution works with the distributed template.
+**Published methodology:** Raji et al., *Environmental Science & Technology* (2026).
+https://doi.org/10.1021/acs.est.6c14604
+
+## Quick test
+
+1. Open the deployed tool in Chrome, Edge, or Firefox.
+2. On first visit, allow time for the browser-based Python environment and scientific packages to load.
+3. Download the blank template or the filled sample workbook from the sidebar.
+4. Upload one consolidated inventory workbook.
+5. Review workbook recognition and validation findings.
+6. Configure each source category using measurement data, an EPA factor, or an operator-supplied factor.
+7. Click **Run MII model** and review the asset, source, station, reconciliation, and data-quality results.
+
+The filled sample contains synthetic data for testing only. Do not use its results for facility reporting.
+
+## Measurement sufficiency
+
+A measurement-based source distribution requires at least **two nonzero observations**. Categories with fewer than two nonzero observations are flagged and should use an emission factor unless additional measurements are supplied. More observations generally provide a more informative representation of variability.
+
+## Local execution
+
+Install the packages listed in requirements.txt, then run:
+
+```bash
+streamlit run app.py
+```
+
+The GitHub Pages deployment runs the application in the browser using stlite. Uploaded workbook data are processed locally in that browser deployment.
+
+## Important notes
+
+- Review all validation errors and warnings before running the model.
+- Temporary factor placeholders are for software testing only and must be replaced before reporting.
+- Emission-factor estimates are not updated by source-specific measurement distributions.
+- Ambiguous, unattributed, false-positive, and offsite detections are not assigned to a source category for Bayesian updating.
+- The tool is a research and inventory-development application; users remain responsible for confirming factor applicability, units, and reporting requirements.

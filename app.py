@@ -69,14 +69,26 @@ if _logo.is_file():
     st.image(_logo.read_bytes(), width=270)
 
 st.title("Measurement-Integrated Inventory Tool")
-st.caption("Compressor-station methane inventory reconciliation using source measurements, emission factors, operational data, and top-down observations.")
+st.caption(
+    "Build an annual methane inventory for compressor stations using operational data, "
+    "source-level measurements, and emission factors."
+)
+st.markdown(
+    "This tool implements the measurement-integrated inventory framework described in the accompanying paper. "
+    "For each applicable source category, operators can use **measurement data** or an **emission factor**. "
+    "Where measurements are selected, the tool uses bootstrap resampling to characterize source-level variability "
+    "and incorporates eligible aerial or site-level detections into the inventory estimate. Where an emission factor "
+    "is selected, the factor is combined with the corresponding equipment activity data. "
+    "The tool produces annual methane estimates at the station and asset levels, with source-category breakdowns "
+    "and quantified uncertainty. It is designed to support transparent inventory development and OGMP 2.0 reporting."
+)
+st.caption(
+    "Read the paper: [Raji et al., Environmental Science & Technology (2026)]"
+    "(https://doi.org/10.1021/acs.est.6c14604) · In the GitHub Pages deployment, workbook data are processed locally in your browser."
+)
 st.markdown(
     '<div class="mii-workflow">1 Upload &nbsp;→&nbsp; 2 Validate &nbsp;→&nbsp; 3 Configure &nbsp;→&nbsp; 4 Run &nbsp;→&nbsp; 5 Results</div>',
     unsafe_allow_html=True,
-)
-st.caption(
-    "Methodology: [Raji et al., Environmental Science & Technology (2026)]"
-    "(https://doi.org/10.1021/acs.est.6c14604) · Data are processed locally in your browser in the GitHub Pages deployment."
 )
 
 # ---- Sidebar: run controls ---------------------------------------------
@@ -284,9 +296,9 @@ def inspect_measurements(workbook_bytes):
 # Source list is defined below; inspection runs only after that definition.
 
 SOURCE_CATEGORIES = [
-    ("2SLB", "2-stroke lean-burn engine exhaust", "kg CH4/MMBtu"),
-    ("4SLB", "4-stroke lean-burn engine exhaust", "kg CH4/MMBtu"),
-    ("Turbine", "Turbine exhaust", "kg CH4/MMBtu"),
+    ("2SLB", "Engine exhaust — 2-stroke lean-burn", "kg CH4/MMBtu"),
+    ("4SLB", "Engine exhaust — 4-stroke lean-burn", "kg CH4/MMBtu"),
+    ("Turbine", "Engine exhaust — gas turbine", "kg CH4/MMBtu"),
     ("RPV_Op", "Reciprocating packing vents — operating", "kg CH4/h"),
     ("RPV_Stdby", "Reciprocating packing vents — standby", "kg CH4/h"),
     ("DSV_Op", "Dry-seal vents — operating", "kg CH4/h"),
@@ -298,8 +310,8 @@ SOURCE_CATEGORIES = [
     ("BDV_Cent_Stdby", "Centrifugal blowdown valve — standby", "kg CH4/h"),
     ("ISO_Recip", "Reciprocating isolation valve", "kg CH4/h"),
     ("ISO_Cent", "Centrifugal isolation valve", "kg CH4/h"),
-    ("Tank", "Tanks (per emitting tank)", "kg CH4/h"),
-    ("Leak", "Equipment leaks (per detected leak)", "kg CH4/h"),
+    ("Tank", "Tank emissions", "kg CH4/h"),
+    ("Leak", "Equipment leaks", "kg CH4/h"),
     ("Pneumatic", "Malfunctioning pneumatic devices", "kg CH4/h"),
 ]
 
@@ -340,22 +352,25 @@ for i in range(0, len(ALL_SOURCE_CARDS), 3):
         with col:
             with st.container(border=True):
                 st.markdown(f"**{label}**")
-                st.caption(f"{key} · {units}")
 
                 if kind == "standard":
                     default = EPA_FACTOR_LIBRARY[key]
+                    nonzero_n = measurement_counts[key]["positive"]
+                    measurement_available = nonzero_n >= 2
+                    choices = (["Measurement data", "EPA emission factor", "Operator emission factor"]
+                               if measurement_available else
+                               ["EPA emission factor", "Operator emission factor"])
+                    if not measurement_available:
+                        st.error(
+                            f"Only {nonzero_n} nonzero measurement(s). At least 2 are needed "
+                            "to construct a bootstrap distribution; select an emission factor."
+                        )
                     choice = st.selectbox(
                         "Data basis",
-                        ["Measurement data", "EPA emission factor", "Operator emission factor"],
+                        choices,
                         key=f"basis_{key}",
                     )
                     if choice == "Measurement data":
-                        n = measurement_counts[key]["valid"]
-                        positive = measurement_counts[key]["positive"]
-                        if n:
-                            st.caption(f"✓ {n} workbook observations ({positive} emitting)")
-                        else:
-                            st.error("No valid workbook measurements")
                         category_inputs[key] = {"mode": "measurement"}
                         input_fingerprint.append((key, "measurement"))
                     else:
@@ -373,8 +388,6 @@ for i in range(0, len(ALL_SOURCE_CARDS), 3):
                         is_placeholder = is_epa and default["status"].startswith("TEMPORARY") and abs(rate-default["rate"]) < 1e-12
                         if is_placeholder:
                             st.warning("Temporary test-only default")
-                        elif is_epa:
-                            st.caption(f"Library: {default['status']}")
                         citation = default.get("citation", "") if is_epa else "Operator-entered factor"
                         status = ("TEMPORARY PLACEHOLDER — NOT EPA" if is_placeholder else
                                   ("EPA verified" if is_epa and default["status"] == "EPA verified" and abs(rate-default["rate"])<1e-12
@@ -385,8 +398,19 @@ for i in range(0, len(ALL_SOURCE_CARDS), 3):
                         input_fingerprint.append((key, choice, rate, cv, frequency, status))
                 else:
                     default_ef = float(PNEUMATIC_EF_SCFHR[key])
-                    selected = st.selectbox("Data basis",
-                        ["EPA emission factor", "Operator emission factor", "Measurement data"],
+                    _routine_values = pd.to_numeric(_routine_df.loc[
+                        _routine_df["device_type"].astype(str).str.strip() == key, "rate_kgh"], errors="coerce"
+                    ) if {"device_type", "rate_kgh"}.issubset(_routine_df.columns) else pd.Series(dtype=float)
+                    _routine_nonzero = int((_routine_values > 0).sum())
+                    _routine_choices = ["EPA emission factor", "Operator emission factor"]
+                    if _routine_nonzero >= 2 and not (_routine_values < 0).any():
+                        _routine_choices.append("Measurement data")
+                    else:
+                        st.error(
+                            f"{_routine_nonzero} nonzero measurement(s). At least 2 are needed "
+                            "to construct a bootstrap distribution."
+                        )
+                    selected = st.selectbox("Data basis", _routine_choices,
                         key=f"routine_basis_{key}")
                     if selected == "Measurement data":
                         if {"device_type", "rate_kgh"}.issubset(_routine_df.columns):
@@ -396,10 +420,6 @@ for i in range(0, len(ALL_SOURCE_CARDS), 3):
                             invalid = int((vals < 0).sum())
                         else:
                             valid, invalid = 0, 0
-                        if valid and not invalid:
-                            st.caption(f"✓ {valid} workbook observations")
-                        else:
-                            st.error("Missing or invalid workbook measurements")
                         routine_inputs[key] = {"mode": "measurement"}
                         citation = "Routine_Pneumatics worksheet"
                         routine_audit.append({"category": f"Routine pneumatic — {key}", "basis": "Measurement data",
@@ -463,9 +483,9 @@ if run_clicked:
 
     missing_measurements = [cat for cat, entry in category_inputs.items()
                             if entry["mode"] == "measurement" and
-                            measurement_counts[cat]["valid"] == 0]
+                            measurement_counts[cat]["positive"] < 2]
     if missing_measurements:
-        st.error("Measurement data selected, but no valid observations were found for: "
+        st.error("Measurement data selected, but fewer than two nonzero observations were found for: "
                  + ", ".join(missing_measurements)
                  + ". Add measurements to the corresponding worksheet in the single workbook, "
                    "or choose an emission factor for those categories.")
