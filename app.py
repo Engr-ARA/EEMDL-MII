@@ -110,17 +110,16 @@ st.markdown(
 
 st.title("Measurement-Integrated Inventory Tool")
 st.markdown(
-    "This tool implements the measurement-integrated inventory framework described in the accompanying paper. "
-    "For each applicable source category, operators can use **measurement data** or an **emission factor**. "
-    "Where measurements are selected, the tool uses bootstrap resampling to characterize source-level variability "
-    "and incorporates eligible aerial or site-level detections into the inventory estimate. Where an emission factor "
-    "is selected, the factor is combined with the corresponding equipment activity data. "
+    "This tool implements the Bayesian integration framework described in the accompanying paper. "
+    "For each source category, operators can choose either **measurement data** or an **emission factor**. "
+    "Where measurements are selected, the tool uses bootstrap resampling to build prior distribution from bottom-up (BU) data "
+    "and updates the distribution with attributed aerial detections. "
     "The tool produces annual methane estimates at the station and asset levels, with source-category breakdowns "
     "and quantified uncertainty. It is designed to support transparent inventory development and OGMP 2.0 reporting. "
     "**Your data never leaves your browser; all computation runs locally.**"
 )
 st.caption(
-    "Read the paper: [Raji et al., Environmental Science & Technology (2026)]"
+    "Read the paper: [Environmental Science & Technology (2026)]"
     "(https://doi.org/10.1021/acs.est.6c14604)"
 )
 st.markdown(
@@ -350,10 +349,8 @@ except Exception as exc:
 
 st.subheader("3 · Configure source methods")
 st.caption(
-    "The tool pre-selects **Measurement data** when the uploaded workbook contains enough observations for that source, "
-    "and **EPA emission factor** when it does not. You can change any emission-factor source to an operator-specific factor. "
-    "For a source estimated with an emission factor, that factor is used instead of a measurement-derived rate distribution, "
-    "and aerial detections do not update its emission rate."
+    "The tool pre-selects **measurement data** when the uploaded workbook contains enough observations for that source, "
+    "and **EPA emission factor** when it does not. You can change any emission factor source to an operator-specific factor. "
 )
 
 # Routine-pneumatic measurements are stored in the same master workbook.
