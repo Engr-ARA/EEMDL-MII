@@ -71,14 +71,14 @@ st.markdown(f"""
   [data-testid="stTable"] td {{
       color: #252525 !important;
   }}
-  .mii-result-table {
+  .mii-result-table {{
       width: 100%;
       border-collapse: collapse;
       font-size: 0.92rem;
       color: #202020;
       margin: 0.35rem 0 1rem 0;
   }
-  .mii-result-table th {
+  .mii-result-table th {{
       font-weight: 700;
       color: #111111;
       background: #F5F5F5;
@@ -86,24 +86,25 @@ st.markdown(f"""
       border-bottom: 1px solid #D9D9D9;
       white-space: nowrap;
   }
-  .mii-result-table td {
+  .mii-result-table td {{
       color: #202020;
       padding: 0.42rem 0.6rem;
       border-bottom: 1px solid #ECECEC;
   }
-  .mii-result-table tbody th {
+  .mii-result-table tbody th {{
       font-weight: 700;
       background: #FFFFFF;
       text-align: left;
-  }
+  }}
 </style>
 """, unsafe_allow_html=True)
 
-# Render the bundled logo directly; this preserves the sharper browser rendering used in V2.
-try:
-    st.image("eemdl_logo.png", width=320)
-except Exception:
-    pass
+# Render the original static PNG directly in the browser to avoid stlite image resampling.
+st.markdown(
+    '<img src="./eemdl_logo.png" alt="EEMDL logo" '
+    'style="width:320px;max-width:100%;height:auto;display:block;">',
+    unsafe_allow_html=True,
+)
 
 st.title("Measurement-Integrated Inventory Tool")
 st.markdown(

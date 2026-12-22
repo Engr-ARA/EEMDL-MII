@@ -69,7 +69,6 @@
             "app.py": { url: "./app.py" },
             "ef_library.json": { url: "./ef_library.json" },
             "mii_model.py": { url: "./mii_model.py" },
-            "eemdl_logo.png": { url: "./eemdl_logo.png" },
             "phase2.py": { url: "./phase2.py" },
             "phase3.py": { url: "./phase3.py" },
             "validation.py": { url: "./validation.py" },
@@ -86,7 +85,7 @@
       // the first-load download, but it can make repeat visits noticeably faster.
       if ("serviceWorker" in navigator) {
         window.addEventListener("load", () => {
-          navigator.serviceWorker.register("./sw.js").catch(() => {});
+          navigator.serviceWorker.register("./sw.js?v=3").catch(() => {});
         });
       }
     </script>
