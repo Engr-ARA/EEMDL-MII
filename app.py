@@ -71,13 +71,39 @@ st.markdown(f"""
   [data-testid="stTable"] td {{
       color: #252525 !important;
   }}
+  .mii-result-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.92rem;
+      color: #202020;
+      margin: 0.35rem 0 1rem 0;
+  }
+  .mii-result-table th {
+      font-weight: 700;
+      color: #111111;
+      background: #F5F5F5;
+      padding: 0.48rem 0.6rem;
+      border-bottom: 1px solid #D9D9D9;
+      white-space: nowrap;
+  }
+  .mii-result-table td {
+      color: #202020;
+      padding: 0.42rem 0.6rem;
+      border-bottom: 1px solid #ECECEC;
+  }
+  .mii-result-table tbody th {
+      font-weight: 700;
+      background: #FFFFFF;
+      text-align: left;
+  }
 </style>
 """, unsafe_allow_html=True)
 
-# Render from file bytes so the logo works in local Streamlit and stlite/GitHub Pages.
-_logo = Path(__file__).resolve().parent / "eemdl_logo.png"
-if _logo.is_file():
-    st.image(_logo.read_bytes(), width=270)
+# Render the bundled logo directly; this preserves the sharper browser rendering used in V2.
+try:
+    st.image("eemdl_logo.png", width=320)
+except Exception:
+    pass
 
 st.title("Measurement-Integrated Inventory Tool")
 st.markdown(
@@ -225,7 +251,7 @@ except Exception as exc:
     st.error(f"Could not inspect workbook contents: {exc}")
     st.stop()
 
-st.markdown("**Workbook recognized**")
+st.markdown("**Workbook found**")
 _m1, _m2, _m3, _m4 = st.columns(4)
 _m1.metric("Stations", workbook_summary["stations"])
 _m2.metric("Compressors", workbook_summary["compressors"])
@@ -321,9 +347,9 @@ except Exception as exc:
 st.subheader("3 · Configure source methods")
 st.caption(
     "The tool pre-selects **Measurement data** when the uploaded workbook contains enough observations for that source, "
-    "and **EPA emission factor** when it does not. You can change an emission-factor source to an operator-specific factor. "
-    "For sources estimated with an emission factor, the factor is used in place of a measurement-derived rate distribution, "
-    "so aerial detections do not update that source's emission rate."
+    "and **EPA emission factor** when it does not. You can change any emission-factor source to an operator-specific factor. "
+    "For a source estimated with an emission factor, that factor is used instead of a measurement-derived rate distribution, "
+    "and aerial detections do not update its emission rate."
 )
 
 # Routine-pneumatic measurements are stored in the same master workbook.
@@ -592,22 +618,19 @@ def _display_table(df):
         "bdv_mt_yr": "Blowdown valve (mt CH₄/yr)",
         "iso_mt_yr": "Isolation valve (mt CH₄/yr)",
     })
-    for id_col in ("Station", "Compressor"):
-        if id_col in d.columns:
-            d = d.set_index(id_col)
-            break
     return d
 
-def _styled_table(df):
-    return (
-        df.style
-        .set_table_styles([
-            {"selector": "th", "props": [("font-weight", "700"), ("color", "#1f1f1f")]},
-            {"selector": "td", "props": [("color", "#252525")]},
-        ])
+def _html_table(df, index_col=None):
+    d = df.copy()
+    if index_col and index_col in d.columns:
+        d = d.set_index(index_col)
+    html = d.to_html(
+        escape=False,
+        border=0,
+        classes="mii-result-table",
+        justify="right",
     )
-
-
+    st.markdown(html, unsafe_allow_html=True)
 
 
 def build_results_xlsx() -> bytes:
@@ -683,7 +706,7 @@ with tab_sources:
         _ax2.barh([i - 0.38 for i in _y], fbc["L5_mt_yr"], height=0.38, color="#e07b00",
                   alpha=0.85, label="Measurement-integrated (L5)", align="edge")
         _ax2.set_yticks(_y)
-        _ax2.set_yticklabels(fbc["source_category"], fontsize=9)
+        _ax2.set_yticklabels(fbc["source_category"], fontsize=8, fontweight="normal")
         _ax2.invert_yaxis()
         _ax2.set_xlabel("Asset annual emissions (mt CH$_4$ yr$^{-1}$)")
         _ax2.legend(fontsize=8, frameon=False)
@@ -699,13 +722,7 @@ with tab_sources:
             "revision_mt_yr": "L5 − L4 (mt CH₄/yr)",
             "pct_of_revision": "% of total revision",
         }).set_index("Source category")
-        st.table(
-            _source_table.style
-            .set_table_styles([
-                {"selector": "th", "props": [("font-weight", "700"), ("color", "#1f1f1f")]},
-                {"selector": "td", "props": [("color", "#252525")]},
-            ])
-        )
+        _html_table(_source_table.reset_index(), index_col="Source category")
     else:
         st.info("Asset-by-category breakdown not available.")
 
@@ -722,11 +739,11 @@ with tab_stations:
     _show(figmod.figure_station_source_breakdown(result), "Figure_station_source_breakdown.png")
 
     st.subheader("Per-station estimates")
-    st.table(_styled_table(_display_table(result.per_station)))
+    _html_table(_display_table(result.per_station), index_col="Station")
 
     st.subheader("Per-compressor breakdown")
     st.caption("Each row is one physical compressor unit. Exhaust is zero for electric-driven units.")
-    st.table(_styled_table(_display_table(result.per_compressor)))
+    _html_table(_display_table(result.per_compressor), index_col="Compressor")
 
 with tab_export:
     st.subheader("Export results")

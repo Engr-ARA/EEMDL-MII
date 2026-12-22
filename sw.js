@@ -1,4 +1,4 @@
-const CACHE_NAME = "mii-runtime-v1";
+const CACHE_NAME = "mii-runtime-v2";
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
