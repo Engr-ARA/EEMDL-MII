@@ -1,0 +1,82 @@
+name: One-time template formatting update
+
+on:
+  push:
+    paths:
+      - ".github/workflows/update-template-formatting.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  update-templates:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install openpyxl
+      - name: Standardize workbook formatting and view
+        run: |
+          python - <<'PY'
+          from openpyxl import load_workbook
+          from openpyxl.styles import PatternFill, Font, Alignment
+          from openpyxl.worksheet.views import Selection
+
+          ORANGE = "BF5700"
+          WHITE = "FFFFFF"
+          for filename in ("Inventory_Template.xlsx", "Inventory_Template_FILLED.xlsx"):
+              wb = load_workbook(filename)
+              for ws in wb.worksheets:
+                  if ws.title == "README":
+                      continue
+                  for cell in ws[1]:
+                      if cell.value is not None:
+                          cell.fill = PatternFill("solid", fgColor=ORANGE)
+                          cell.font = Font(
+                              name=cell.font.name or "Calibri",
+                              size=cell.font.sz or 11,
+                              bold=True,
+                              color=WHITE,
+                          )
+                          cell.alignment = Alignment(
+                              horizontal="center",
+                              vertical="center",
+                              wrap_text=True,
+                          )
+                  ws.row_dimensions[1].height = max(ws.row_dimensions[1].height or 15, 30)
+
+              ws = wb["BU_StackTests"]
+              ws.freeze_panes = None
+              ws.sheet_view.topLeftCell = "A1"
+              ws.sheet_view.selection = [Selection(activeCell="A1", sqref="A1")]
+              wb.save(filename)
+          PY
+      - name: Verify and commit
+        run: |
+          python - <<'PY'
+          from openpyxl import load_workbook
+          for filename in ("Inventory_Template.xlsx", "Inventory_Template_FILLED.xlsx"):
+              wb = load_workbook(filename)
+              ws = wb["BU_StackTests"]
+              assert ws.freeze_panes is None
+              assert ws.sheet_view.topLeftCell == "A1"
+              for sheet in wb.worksheets:
+                  if sheet.title == "README":
+                      continue
+                  for cell in sheet[1]:
+                      if cell.value is not None:
+                          assert cell.fill.fgColor.rgb in ("00BF5700", "FFBF5700")
+                          assert cell.font.bold
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Inventory_Template.xlsx Inventory_Template_FILLED.xlsx
+          if git diff --cached --quiet; then
+            echo "No workbook changes needed."
+          else
+            git commit -m "Standardize inventory template formatting"
+            git push
+          fi
